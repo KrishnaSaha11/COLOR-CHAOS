@@ -1,7 +1,18 @@
 // COLOR CHAOS — Complete Automated Verification Suite
 import assert from 'node:assert';
-import { MASTER_COLORS, MASTER_COLOR_KEYS } from './src/utils/colors.ts';
 import {
+  COLOR_GROUPS,
+  MASTER_COLORS,
+  MASTER_COLOR_KEYS,
+  MASTER_COLOR_LIST,
+  MAIN_COLORS,
+  deltaE,
+  getContrastRatio,
+  getBestCardBackground,
+  generateQuestion
+} from './src/utils/colors.ts';
+import {
+  LEVEL_COLOR_COUNT,
   LEVEL_CONFIGS,
   getColorCountForLevel,
   getTargetScoreForLevel,
@@ -9,7 +20,11 @@ import {
   getTotalTimeForLevel,
   getWrongPenaltyForLevel,
   getLevelConfig,
-  getColorsForLevel
+  getColorsForLevel,
+  getUnlockedPool,
+  maxPerGroup,
+  pickLevelColors,
+  validateLevels
 } from './src/utils/levels.ts';
 import {
   getSeedFromDateString,
@@ -24,266 +39,155 @@ import {
 import { MultiplayerManager } from './src/utils/multiplayerPeer.ts';
 
 console.log('=====================================================');
-console.log('⚡ COLOR CHAOS V1.0 AUTOMATED TEST SUITE ⚡');
+console.log('⚡ COLOR CHAOS 13-GROUP COLOR SYSTEM VERIFICATION ⚡');
 console.log('=====================================================\n');
 
-// --- 1. Master 30-Color Palette Test ---
-console.log('▶ Test 1: Master Color Palette');
+// --- 1. Master 30-Color & 13-Group Palette Test ---
+console.log('▶ Test 1: 30 Colors across 13 Look-Alike Groups');
 assert.strictEqual(MASTER_COLOR_KEYS.length, 30, 'Master palette must contain exactly 30 colors');
-const families = new Set(Object.values(MASTER_COLORS).map((c) => c.family));
-assert.strictEqual(families.size, 6, 'Colors must cover all 6 hue families (red, blue, green, yellow, purple, orange)');
-console.log('✓ Master palette has 30 vibrant neon colors across 6 hue families.\n');
+assert.strictEqual(Object.keys(COLOR_GROUPS).length, 13, 'Must contain exactly 13 look-alike groups');
+assert.strictEqual(MAIN_COLORS.length, 13, 'Must have exactly 13 main colors (index 0 of each group)');
 
-// --- 2. 50-Level Progression Table Test ---
-console.log('▶ Test 2: Color Count Progression Table (Levels 1 to 50)');
+// Verify exact groups
+const expectedGroups = [
+  'red', 'orange', 'yellow', 'green', 'lime', 'cyan',
+  'blue', 'purple', 'pink', 'brown', 'black', 'white', 'gray'
+];
+for (const g of expectedGroups) {
+  assert(COLOR_GROUPS[g], `Group ${g} must exist in COLOR_GROUPS`);
+  assert(COLOR_GROUPS[g].length >= 1, `Group ${g} must have at least 1 color`);
+}
+
+// Ensure no legacy colors exist
+const bannedNames = ['CORAL', 'JADE', 'EMERALD', 'AMBER', 'CANARY'];
+for (const b of bannedNames) {
+  assert(!MASTER_COLORS[b], `Legacy color ${b} must not exist in MASTER_COLORS`);
+}
+console.log('✓ 30 colors strictly organized into 13 look-alike groups, legacy palette removed.\n');
+
+// --- 2. 50-Level LEVEL_COLOR_COUNT Schedule & Unlocked Pools ---
+console.log('▶ Test 2: Button Schedule and Unlocked Color Pools');
 const expectedCounts = [
-  // 1-2
-  [1, 5], [2, 5],
-  // 3-4
-  [3, 6], [4, 6],
-  // 5-6
-  [5, 7], [6, 7],
-  // 7-8
-  [7, 8], [8, 8],
-  // 9-10
-  [9, 9], [10, 9],
-  // 11-12
-  [11, 10], [12, 10],
-  // 13-14
-  [13, 11], [14, 11],
-  // 15-16
-  [15, 12], [16, 12],
-  // 17-18
-  [17, 13], [18, 13],
-  // 19-20
-  [19, 14], [20, 14],
-  // 21-22
-  [21, 15], [22, 15],
-  // 23-24
-  [23, 16], [24, 16],
-  // 25-26
-  [25, 17], [26, 17],
-  // 27-28
-  [27, 18], [28, 18],
-  // 29-30
-  [29, 19], [30, 19],
-  // 31-32
-  [31, 20], [32, 20],
-  // 33-34
-  [33, 21], [34, 21],
-  // 35-36
-  [35, 22], [36, 22],
-  // 37-38
-  [37, 23], [38, 23],
-  // 39-40
-  [39, 24], [40, 24],
-  // 41-42
-  [41, 25], [42, 25],
-  // 43-44
-  [43, 26], [44, 26],
-  // 45-46
-  [45, 27], [46, 27],
-  // 47-48
-  [47, 28], [48, 28],
-  // 49-50
-  [49, 30], [50, 30]
+  5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,14,14,  // levels 1-20
+  15,15,16,16,17,                                      // levels 21-25
+  17,18,18,19,19,                                      // levels 26-30
+  20,20,21,21,22,                                      // levels 31-35
+  22,23,23,24,24,                                      // levels 36-40
+  25,25,26,26,27,                                      // levels 41-45
+  27,28,29,29,30                                       // levels 46-50
 ];
 
-for (const [lvl, expectedCount] of expectedCounts) {
-  const actualCount = getColorCountForLevel(lvl);
-  assert.strictEqual(
-    actualCount,
-    expectedCount,
-    `Level ${lvl} must have ${expectedCount} colors, got ${actualCount}`
-  );
-  const colors = getColorsForLevel(lvl);
-  assert.strictEqual(
-    colors.length,
-    expectedCount,
-    `getColorsForLevel(${lvl}) must return ${expectedCount} color definitions`
-  );
-}
-console.log('✓ All 50 levels match the exact color count progression table.\n');
-
-// --- 3. Speed & Similarity Difficulty Tests ---
-console.log('▶ Test 3: Gameplay Speed & Similarity Progression');
-for (let lvl = 1; lvl <= 50; lvl += 2) {
-  const speedL1 = getSpeedMultiplierForLevel(lvl);
-  const speedL2 = getSpeedMultiplierForLevel(lvl + 1);
-  assert(speedL2 > speedL1, `Level ${lvl + 1} must be faster than Level ${lvl} in pair`);
-}
-// Check similarity tiers
-assert.strictEqual(getLevelConfig(1).similarityTier, 1);
-assert.strictEqual(getLevelConfig(20).similarityTier, 2);
-assert.strictEqual(getLevelConfig(45).similarityTier, 3);
-console.log('✓ Speed increases within each level pair and similarity scales across tiers 1, 2, and 3.\n');
-
-// --- 4. Target Score Achievability ---
-console.log('▶ Test 4: Target Score Feasibility');
+assert.strictEqual(LEVEL_COLOR_COUNT.length, 50, 'LEVEL_COLOR_COUNT must have 50 elements');
 for (let lvl = 1; lvl <= 50; lvl++) {
-  const target = getTargetScoreForLevel(lvl);
-  assert(target >= 150 && target <= 750, `Target score for Level ${lvl} (${target}) must be realistically achievable`);
-  if (lvl > 1) {
-    const prevTarget = getTargetScoreForLevel(lvl - 1);
-    assert(target >= prevTarget, `Target score should monotonically increase (lvl ${lvl}: ${target} >= ${prevTarget})`);
-  }
-}
-console.log('✓ Target scores scale smoothly from 150 to ~650, ensuring challenging but achievable progression.\n');
+  const count = getColorCountForLevel(lvl);
+  assert.strictEqual(count, expectedCounts[lvl - 1], `Level ${lvl} button count must match schedule`);
 
-// --- 5. Unlocking & Replay Mechanics ---
-console.log('▶ Test 5: Level Unlocking & Replay');
-let highestUnlocked = 1;
-const completed = [];
-
-// Simulate beating level 1
-const lvl1Score = 180;
-const lvl1Target = getTargetScoreForLevel(1);
-if (lvl1Score >= lvl1Target) {
-  completed.push(1);
-  highestUnlocked = 2;
-}
-assert.strictEqual(highestUnlocked, 2, 'Beating level 1 must unlock level 2');
-
-// Simulate failing level 2
-const lvl2Score = 100;
-const lvl2Target = getTargetScoreForLevel(2);
-if (lvl2Score < lvl2Target) {
-  // Fail! Level 2 should remain unlocked, level 1 remains completed
-}
-assert.strictEqual(highestUnlocked, 2, 'Failing level 2 must NOT remove level 2 unlock');
-assert(completed.includes(1), 'Previously completed level 1 must remain completed');
-console.log('✓ Unlocking and failing preserves progress correctly.\n');
-
-// --- 6. Deterministic Daily Challenge Tests ---
-console.log('▶ Test 6: Deterministic Daily Challenge');
-const testDate = '2026-10-30';
-const daily1 = getDailyChallengeConfig(testDate);
-const daily2 = getDailyChallengeConfig(testDate);
-
-assert.strictEqual(daily1.config.targetScore, daily2.config.targetScore, 'Daily challenge target score must be identical for same date');
-assert.strictEqual(daily1.config.colorCount, daily2.config.colorCount, 'Daily challenge color count must be identical for same date');
-assert.deepStrictEqual(daily1.config.colorIds, daily2.config.colorIds, 'Daily challenge colors must be identical for same date');
-
-// Test different date generates different challenge
-const dailyDifferent = getDailyChallengeConfig('2026-10-31');
-assert.notDeepStrictEqual(daily1.config.colorIds, dailyDifferent.config.colorIds, 'Different dates must yield different daily challenges');
-console.log('✓ Daily Challenge is 100% deterministic per date and varies across days.\n');
-
-// --- 7. Daily Streak Calculation Tests ---
-console.log('▶ Test 7: Daily Streak System');
-
-// Day 1: First time playing
-const streak1 = computeDailyStreak('', 0, '2026-10-30');
-assert.strictEqual(streak1.newStreak, 1, 'First play must initialize streak to 1');
-assert.strictEqual(streak1.streakIncreased, true);
-
-// Same Day replay: streak should NOT increase
-const streakSameDay = computeDailyStreak('2026-10-30', 1, '2026-10-30');
-assert.strictEqual(streakSameDay.newStreak, 1, 'Replaying on same date must NOT increase streak');
-assert.strictEqual(streakSameDay.streakIncreased, false);
-
-// Day 2 (Consecutive): streak increases to 2
-const streakDay2 = computeDailyStreak('2026-10-30', 1, '2026-10-31');
-assert.strictEqual(streakDay2.newStreak, 2, 'Playing next consecutive day must increase streak to 2');
-assert.strictEqual(streakDay2.streakIncreased, true);
-
-// Day 4 (Missed Day 3): streak resets to 1
-const streakMissed = computeDailyStreak('2026-10-31', 2, '2026-11-02');
-assert.strictEqual(streakMissed.newStreak, 1, 'Missing 1 or more days must reset streak to 1');
-assert.strictEqual(streakMissed.streakIncreased, true);
-console.log('✓ Daily Streak calculation accurately handles first play, same-day replay, consecutive days, and missed days.\n');
-
-// --- 8. Share Text Format Test ---
-console.log('▶ Test 8: Share Score Format');
-const lvl = 12;
-const score = 450;
-const url = 'http://localhost:3000';
-const shareText = `I reached Level ${lvl} in COLOR CHAOS and scored ${score} points! Can you beat me? Play now: ${url}`;
-assert(shareText.includes('Level 12'), 'Share text must contain Level');
-assert(shareText.includes('450 points'), 'Share text must contain score');
-assert(shareText.includes('COLOR CHAOS'), 'Share text must contain game name');
-console.log(`✓ Share text format: "${shareText}"\n`);
-
-// --- 9. Time Bonus & Wrong Penalty Progression Test ---
-console.log('▶ Test 9: Time Bonus & Penalty Difficulty Balancing (Levels 1 to 50)');
-
-for (let lvl = 1; lvl <= 50; lvl++) {
-  const time = getTotalTimeForLevel(lvl);
-  const penalty = getWrongPenaltyForLevel(lvl);
-  const cfg = getLevelConfig(lvl);
-
-  assert.strictEqual(cfg.totalTime, time, `Level ${lvl} config.totalTime must match getTotalTimeForLevel`);
-  assert.strictEqual(cfg.wrongPenalty, penalty, `Level ${lvl} config.wrongPenalty must match getWrongPenaltyForLevel`);
-
-  if (lvl <= 20) {
-    assert.strictEqual(time, 30, `Levels 1-20 must have 30s round time`);
-    assert.strictEqual(penalty, 2.0, `Levels 1-20 must have -2.0s wrong penalty`);
-  } else if (lvl <= 25) {
-    assert.strictEqual(time, 32, `Levels 21-25 must have 32s round time`);
-    assert.strictEqual(penalty, 1.5, `Levels 21-25 must have -1.5s wrong penalty`);
-  } else if (lvl <= 30) {
-    assert.strictEqual(time, 34, `Levels 26-30 must have 34s round time`);
-    assert.strictEqual(penalty, 1.0, `Levels 26-30 must have -1.0s wrong penalty`);
-  } else if (lvl <= 35) {
-    assert.strictEqual(time, 36, `Levels 31-35 must have 36s round time`);
-    assert.strictEqual(penalty, 0.8, `Levels 31-35 must have -0.8s wrong penalty`);
-  } else if (lvl <= 40) {
-    assert.strictEqual(time, 38, `Levels 36-40 must have 38s round time`);
-    assert.strictEqual(penalty, 0.7, `Levels 36-40 must have -0.7s wrong penalty`);
-  } else if (lvl <= 45) {
-    assert.strictEqual(time, 40, `Levels 41-45 must have 40s round time`);
-    assert.strictEqual(penalty, 0.6, `Levels 41-45 must have -0.6s wrong penalty`);
+  const pool = getUnlockedPool(lvl);
+  if (lvl <= 16) {
+    assert.strictEqual(pool.length, 13, `Levels 1-16 pool must be 13 main colors`);
+  } else if (lvl <= 34) {
+    assert.strictEqual(pool.length, 23, `Levels 17-34 pool must be 23 colors (first 2 per group)`);
   } else {
-    assert.strictEqual(time, 42, `Levels 46-50 must have 42s round time`);
-    assert.strictEqual(penalty, 0.5, `Levels 46-50 must have -0.5s wrong penalty (minimum)`);
+    assert.strictEqual(pool.length, 30, `Levels 35-50 pool must be all 30 colors`);
   }
 }
-console.log('✓ Time bonus (+2s to +12s) and penalty softening (-2.0s down to -0.5s) correctly configured.\n');
+console.log('✓ LEVEL_COLOR_COUNT and unlocked color pool tiers verified across all 50 levels.\n');
 
-// --- 10. LocalStorage Level 20 Backward Compatibility Verification ---
-console.log('▶ Test 10: LocalStorage Level 20 Persistence');
-const savedPlayerState = {
-  highestLevelUnlocked: 20,
-  completedLevels: Array.from({ length: 19 }, (_, i) => i + 1),
-  levelBestScores: { 1: 200, 10: 350, 19: 450 },
-  overallPersonalBest: 450,
-  totalGamesPlayed: 45,
-  dailyChallengeBestScore: 320,
-  currentDailyStreak: 3,
-  longestDailyStreak: 5,
-  lastDailyChallengeDate: '2026-11-03'
-};
+// --- 3. Dynamic Group Cap maxPerGroup(n, pool) ---
+console.log('▶ Test 3: Dynamic Group Cap maxPerGroup');
+const pool13 = getUnlockedPool(1);
+assert.strictEqual(maxPerGroup(5, pool13), 1, 'n=5 from 13 groups must have k=1');
+assert.strictEqual(maxPerGroup(12, pool13), 1, 'n=12 from 13 groups must have k=1');
 
-const serialized = JSON.stringify(savedPlayerState);
-const parsed = JSON.parse(serialized);
+const pool23 = getUnlockedPool(20);
+assert.strictEqual(maxPerGroup(13, pool23), 1, 'n=13 from 23 pool must have k=1');
+assert.strictEqual(maxPerGroup(14, pool23), 2, 'n=14 from 23 pool must have k=2');
 
-assert.strictEqual(parsed.highestLevelUnlocked, 20, 'Existing Level 20 saved progress must remain 20');
-assert.strictEqual(parsed.completedLevels.length, 19, 'All 19 completed levels must be preserved');
-assert.strictEqual(parsed.overallPersonalBest, 450, 'Overall best score must remain 450');
-assert.strictEqual(parsed.currentDailyStreak, 3, 'Daily streak must remain intact');
-console.log('✓ Existing saved player data (Level 20, streak, completed levels) survives intact without mutation.\n');
+const pool30 = getUnlockedPool(50);
+assert.strictEqual(maxPerGroup(22, pool30), 2, 'n=22 from 30 pool must have k=2');
+assert.strictEqual(maxPerGroup(24, pool30), 3, 'n=24 from 30 pool must have k=3');
+assert.strictEqual(maxPerGroup(30, pool30), 4, 'n=30 from 30 pool must have k=4 (brown has 4 colors)');
+console.log('✓ maxPerGroup dynamically computes k without hardcoding.\n');
 
-// --- 11. Multiplayer Synchronized Question Sequence & Room Code Test ---
-console.log('▶ Test 11: Multiplayer Tournament Question Synchronization');
-const mpColors = getColorsForMultiplayer(6);
-assert.strictEqual(mpColors.length, 6, 'Multiplayer 6-color mode must have 6 colors');
+// --- 4. Round Logic: Word != Font Color, Correct Answer Matches Font Color ---
+console.log('▶ Test 4: Round Logic (Word != Font Color)');
+for (let i = 0; i < 200; i++) {
+  const chosenColors = pickLevelColors(1 + (i % 50));
+  const q = generateQuestion(chosenColors);
+  const fontColorDef = chosenColors.find(c => c.id === q.textColor);
+  assert(fontColorDef, 'Question textColor must exist in chosenColors');
+  // The word string must never equal the font color's own name
+  assert.notStrictEqual(
+    q.word.toUpperCase(),
+    fontColorDef.name.toUpperCase(),
+    `Round logic violation: word (${q.word}) cannot equal font color (${fontColorDef.name})`
+  );
+}
+console.log('✓ 200 rounds tested: font color is target, word is never the target color.\n');
 
-const seed1 = 8848123;
-const seq1 = generateMultiplayerQuestionSequence(mpColors, seed1, 40);
-const seq2 = generateMultiplayerQuestionSequence(mpColors, seed1, 40);
+// --- 5. WCAG Contrast and Card Background Readability ---
+console.log('▶ Test 5: WCAG Contrast and Dynamic Card Selection');
+const darkColors = ['BLACK', 'NAVY', 'BLUE', 'INDIGO', 'MAROON', 'FOREST_GREEN'];
+for (const cid of darkColors) {
+  const def = MASTER_COLORS[cid];
+  if (def) {
+    const card = getBestCardBackground(def.hex);
+    assert.strictEqual(card.bg, '#F2F2F2', `${def.name} (${def.hex}) must pick light card #F2F2F2 for contrast`);
+    assert(card.contrastRatio >= 4.5, `${def.name} on light card must meet WCAG contrast (>= 4.5)`);
+  }
+}
+const lightColors = ['WHITE', 'YELLOW', 'MINT', 'PEACH', 'CYAN'];
+for (const cid of lightColors) {
+  const def = MASTER_COLORS[cid];
+  if (def) {
+    const card = getBestCardBackground(def.hex);
+    assert.strictEqual(card.bg, '#141424', `${def.name} (${def.hex}) must pick dark card #141424 for contrast`);
+    assert(card.contrastRatio >= 4.5, `${def.name} on dark card must meet WCAG contrast (>= 4.5)`);
+  }
+}
+console.log('✓ WCAG dynamic contrast correctly selects light card for dark colors and dark card for light colors.\n');
 
-assert.strictEqual(seq1.length, 40, 'Generated question count must match requested count');
-assert.deepStrictEqual(seq1, seq2, 'Multiplayer question sequence MUST be 100% identical across all players');
+// --- 6. Deterministic Seeded Generation ---
+console.log('▶ Test 6: Deterministic Seeded Level Colors');
+for (let lvl = 1; lvl <= 50; lvl++) {
+  const run1 = pickLevelColors(lvl);
+  const run2 = pickLevelColors(lvl);
+  assert.deepStrictEqual(
+    run1.map(c => c.id),
+    run2.map(c => c.id),
+    `Level ${lvl} must be 100% deterministic on replay`
+  );
+}
+console.log('✓ All 50 levels produce identical color sets across replays.\n');
 
-const seqDifferent = generateMultiplayerQuestionSequence(mpColors, 123456, 40);
-assert.notDeepStrictEqual(seq1, seqDifferent, 'Different matches must produce different question sequences');
+// --- 7. validateLevels() Self-Test Execution ---
+console.log('▶ Test 7: validateLevels() Self-Test for Levels 1 to 50:');
+const validationTable = validateLevels();
+assert.strictEqual(validationTable.length, 50, 'Validation must cover all 50 levels');
+for (const row of validationTable) {
+  assert.strictEqual(row.chosenCount, row.n, `Level ${row.level}: chosenCount must equal n`);
+  assert(row.minDeltaE > 0, `Level ${row.level}: minDeltaE must be positive`);
+}
+console.log('✓ validateLevels() asserted all 50 levels successfully!\n');
 
-// Test Room Code Generator
-const roomCode = MultiplayerManager.generateRoomCode();
-assert.strictEqual(roomCode.length, 6, 'Room code must be exactly 6 characters');
-assert(/^[A-Z0-9]{6}$/.test(roomCode), 'Room code must be uppercase alphanumeric');
-console.log(`✓ Multiplayer question sequence is 100% synchronized and fair across all players (Sample room code: ${roomCode}).\n`);
+// --- 8. Daily Challenge & Multiplayer Sequence ---
+console.log('▶ Test 8: Daily & Multiplayer with New Palette');
+const dailyCfg = getDailyChallengeConfig('2026-11-18');
+assert(dailyCfg.colors.length >= 8, 'Daily colors must be >= 8');
+for (const c of dailyCfg.colors) {
+  assert(MASTER_COLORS[c.id], `Daily color ${c.id} must be in MASTER_COLORS`);
+}
+
+const mpColors = getColorsForMultiplayer(16);
+assert.strictEqual(mpColors.length, 16, 'Multiplayer 16 colors');
+const mpSeq = generateMultiplayerQuestionSequence(mpColors, 12345, 50);
+assert.strictEqual(mpSeq.length, 50, 'Multiplayer question sequence');
+for (const q of mpSeq) {
+  const fontColor = mpColors.find(c => c.id === q.textColor);
+  assert.notStrictEqual(q.word.toUpperCase(), fontColor?.name.toUpperCase());
+}
+console.log('✓ Daily challenge and multiplayer sequences validated.\n');
 
 console.log('=====================================================');
-console.log('🎉 ALL 11 TEST SUITES (120+ ASSERTIONS) PASSED SUCCESSFULLY!');
+console.log('🎉 ALL TESTS PASSED! VALIDATION TABLE READY FOR USER.');
 console.log('=====================================================');

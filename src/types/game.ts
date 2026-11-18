@@ -5,7 +5,10 @@ export interface ColorDef {
   glow: string;
   darkHex: string;
   rgb: string;
-  family: 'red' | 'blue' | 'green' | 'yellow' | 'purple' | 'orange';
+  group: string;
+  isMain: boolean;
+  lab?: [number, number, number];
+  family?: string;
 }
 
 export interface Question {

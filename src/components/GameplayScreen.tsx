@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Volume2, VolumeX, Flame, Zap, Target, LogOut } from 'lucide-react';
 import { ColorDef, Question, FloatingNotification, LevelConfig } from '../types/game';
-import { generateQuestion } from '../utils/colors';
+import { generateQuestion, getBestCardBackground } from '../utils/colors';
 import { playCorrect, playWrong, playStreakBonus, playTick, isSoundEnabled, toggleSound } from '../utils/sound';
 
 interface GameplayScreenProps {
@@ -267,58 +267,46 @@ export const GameplayScreen: React.FC<GameplayScreenProps> = ({
   let btnRadius: string;
 
   if (colorCount <= 6) {
-    // Classic 2-column layout (Levels 1-4): tall, prominent, arcade feel!
     gridCols = 2;
-    btnHeight = '58px';
-    btnFontSize = '1.15rem';
+    btnHeight = '56px';
+    btnFontSize = '1.1rem';
     dotSize = '16px';
-    gridGap = '12px';
-    btnPadding = '0 16px';
-    btnRadius = '16px';
-  } else if (colorCount <= 8) {
-    // 2 columns (Levels 5-8): comfortable 4-row layout
-    gridCols = 2;
-    btnHeight = '48px';
-    btnFontSize = '1.02rem';
-    dotSize = '14px';
     gridGap = '10px';
     btnPadding = '0 14px';
     btnRadius = '14px';
-  } else if (colorCount <= 12) {
-    // 3 columns (Levels 9-16): 3 to 4 rows
+  } else if (colorCount <= 10) {
+    gridCols = 2;
+    btnHeight = '48px';
+    btnFontSize = '0.98rem';
+    dotSize = '14px';
+    gridGap = '8px';
+    btnPadding = '0 12px';
+    btnRadius = '13px';
+  } else if (colorCount <= 14) {
     gridCols = 3;
     btnHeight = '46px';
-    btnFontSize = '0.88rem';
+    btnFontSize = '0.86rem';
     dotSize = '13px';
-    gridGap = '8px';
-    btnPadding = '0 10px';
-    btnRadius = '14px';
-  } else if (colorCount <= 18) {
-    // 3 columns (Levels 17-28): 5 to 6 rows
-    gridCols = 3;
-    btnHeight = '40px';
-    btnFontSize = '0.80rem';
-    dotSize = '12px';
     gridGap = '7px';
+    btnPadding = '0 10px';
+    btnRadius = '12px';
+  } else if (colorCount < 20) {
+    gridCols = 3;
+    btnHeight = '44px';
+    btnFontSize = '0.78rem';
+    dotSize = '12px';
+    gridGap = '6px';
     btnPadding = '0 8px';
     btnRadius = '12px';
-  } else if (colorCount <= 24) {
-    // 4 columns (Levels 29-40): 5 to 6 rows
-    gridCols = 4;
-    btnHeight = '36px';
-    btnFontSize = '0.74rem';
-    dotSize = '11px';
-    gridGap = '6px';
-    btnPadding = '0 6px';
-    btnRadius = '11px';
   } else {
-    // 4 columns (Levels 41-50: 25 to 30 colors): 7 to 8 compact rows, guaranteed to fit
-    gridCols = 4;
-    btnHeight = '32px';
-    btnFontSize = '0.68rem';
-    dotSize = '10px';
+    // Up to 6 columns on mobile when n >= 20. Every button >= 44x44px.
+    // Whole grid fits on screen without scrolling, even at 30 buttons.
+    gridCols = 6;
+    btnHeight = '44px';
+    btnFontSize = '0.58rem';
+    dotSize = '11px';
     gridGap = '5px';
-    btnPadding = '0 5px';
+    btnPadding = '2px 4px';
     btnRadius = '10px';
   }
 
@@ -520,24 +508,51 @@ export const GameplayScreen: React.FC<GameplayScreenProps> = ({
             </span>
           </div>
 
-          {/* Main Color Word */}
-          <div
-            key={question.id}
-            className="pop-animation"
-            style={{
-              fontSize: colorCount > 18 ? 'clamp(2.4rem, 10vw, 3.4rem)' : 'clamp(2.8rem, 12vw, 4.2rem)',
-              fontWeight: 900,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-              color: currentDef.hex,
-              textShadow: `0 0 25px ${currentDef.glow}, 0 0 50px ${currentDef.glow}`,
-              userSelect: 'none',
-              textAlign: 'center',
-              lineHeight: 1
-            }}
-          >
-            {question.word}
-          </div>
+          {/* Main Color Word inside rounded card with WCAG dynamic contrast background */}
+          {(() => {
+            const cardBgInfo = getBestCardBackground(currentDef.hex);
+            return (
+              <div
+                key={question.id}
+                className="pop-animation"
+                style={{
+                  background: cardBgInfo.bg,
+                  borderRadius: '24px',
+                  padding: '12px 24px',
+                  boxShadow: cardBgInfo.isLightCard
+                    ? '0 8px 30px rgba(255, 255, 255, 0.2), inset 0 0 10px rgba(0, 0, 0, 0.05)'
+                    : `0 8px 30px rgba(0, 0, 0, 0.7), inset 0 0 10px rgba(255, 255, 255, 0.05), 0 0 20px ${currentDef.glow}`,
+                  border: cardBgInfo.isLightCard
+                    ? '2px solid rgba(255, 255, 255, 0.9)'
+                    : '1.5px solid rgba(255, 255, 255, 0.2)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: '200px',
+                  maxWidth: '92%',
+                  transition: 'background 0.15s ease, box-shadow 0.15s ease'
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: colorCount >= 20 ? 'clamp(2.0rem, 8vw, 2.8rem)' : 'clamp(2.4rem, 10vw, 3.6rem)',
+                    fontWeight: 900,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    color: currentDef.hex,
+                    textShadow: cardBgInfo.isLightCard
+                      ? (currentDef.hex === '#FFFFFF' ? '0 1px 3px rgba(0, 0, 0, 0.6)' : 'none')
+                      : `0 0 20px ${currentDef.glow}, 0 0 40px ${currentDef.glow}`,
+                    userSelect: 'none',
+                    textAlign: 'center',
+                    lineHeight: 1
+                  }}
+                >
+                  {question.word}
+                </span>
+              </div>
+            );
+          })()}
 
           {/* Floating Score Notifications */}
           {notifications.map((n) => (
@@ -584,14 +599,16 @@ export const GameplayScreen: React.FC<GameplayScreenProps> = ({
                 ['--btn-glow' as string]: color.glow,
                 // Rich color background tint so the color is immediately recognizable!
                 background: `linear-gradient(145deg, rgba(${color.rgb}, 0.28) 0%, rgba(${color.rgb}, 0.12) 65%, rgba(14, 15, 28, 0.92) 100%)`,
-                borderColor: color.hex,
-                boxShadow: `0 0 12px ${color.glow}, inset 0 0 10px rgba(${color.rgb}, 0.18)`,
-                minHeight: btnHeight,
+                border: '1.5px solid rgba(255, 255, 255, 0.35)',
+                boxShadow: `0 0 10px ${color.glow}, inset 0 0 8px rgba(${color.rgb}, 0.18)`,
+                minHeight: '44px',
+                minWidth: '44px',
                 height: btnHeight,
                 fontSize: btnFontSize,
                 padding: btnPadding,
                 borderRadius: btnRadius,
-                gap: colorCount >= 19 ? '5px' : '8px'
+                flexDirection: gridCols >= 6 ? 'column' : 'row',
+                gap: gridCols >= 6 ? '2px' : '6px'
               }}
             >
               {/* Vibrant Glowing Color Bead */}

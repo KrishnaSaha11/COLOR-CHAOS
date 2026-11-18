@@ -5,6 +5,7 @@ import { MultiplayerManager } from '../utils/multiplayerPeer';
 import { RoomState } from '../types/multiplayer';
 import { playCorrect, playWrong, playStreakBonus, playTick, isSoundEnabled, toggleSound } from '../utils/sound';
 import { getColorsForMultiplayer } from '../utils/multiplayerQuestions';
+import { getBestCardBackground } from '../utils/colors';
 
 interface MultiplayerGameplayProps {
   manager: MultiplayerManager;
@@ -312,15 +313,15 @@ export const MultiplayerGameplay: React.FC<MultiplayerGameplayProps> = ({
     gridGap = '12px';
   } else if (colorCount <= 10) {
     gridCols = 2;
-    btnHeight = '46px';
-    btnFontSize = '0.96rem';
+    btnHeight = '48px';
+    btnFontSize = '0.98rem';
     dotSize = '14px';
     gridGap = '8px';
   } else {
     // 16 colors
     gridCols = 3;
-    btnHeight = '42px';
-    btnFontSize = '0.82rem';
+    btnHeight = '44px';
+    btnFontSize = '0.80rem';
     dotSize = '12px';
     gridGap = '7px';
   }
@@ -539,23 +540,51 @@ export const MultiplayerGameplay: React.FC<MultiplayerGameplayProps> = ({
             <span style={{ color: '#00FF88' }}>QUESTION #{questionIndex + 1}</span>
           </div>
 
-          <div
-            key={currentQ.id}
-            className="pop-animation"
-            style={{
-              fontSize: 'clamp(2.8rem, 12vw, 4.2rem)',
-              fontWeight: 900,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-              color: currentDef.hex,
-              textShadow: `0 0 25px ${currentDef.glow}, 0 0 50px ${currentDef.glow}`,
-              userSelect: 'none',
-              textAlign: 'center',
-              lineHeight: 1
-            }}
-          >
-            {currentQ.word}
-          </div>
+          {/* Main Color Word inside rounded card with WCAG dynamic contrast background */}
+          {(() => {
+            const cardBgInfo = getBestCardBackground(currentDef.hex);
+            return (
+              <div
+                key={currentQ.id}
+                className="pop-animation"
+                style={{
+                  background: cardBgInfo.bg,
+                  borderRadius: '24px',
+                  padding: '14px 28px',
+                  boxShadow: cardBgInfo.isLightCard
+                    ? '0 8px 30px rgba(255, 255, 255, 0.2), inset 0 0 10px rgba(0, 0, 0, 0.05)'
+                    : `0 8px 30px rgba(0, 0, 0, 0.7), inset 0 0 10px rgba(255, 255, 255, 0.05), 0 0 20px ${currentDef.glow}`,
+                  border: cardBgInfo.isLightCard
+                    ? '2px solid rgba(255, 255, 255, 0.9)'
+                    : '1.5px solid rgba(255, 255, 255, 0.2)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  minWidth: '200px',
+                  maxWidth: '92%',
+                  transition: 'background 0.15s ease, box-shadow 0.15s ease'
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 'clamp(2.4rem, 10vw, 3.6rem)',
+                    fontWeight: 900,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    color: currentDef.hex,
+                    textShadow: cardBgInfo.isLightCard
+                      ? (currentDef.hex === '#FFFFFF' ? '0 1px 3px rgba(0, 0, 0, 0.6)' : 'none')
+                      : `0 0 20px ${currentDef.glow}, 0 0 40px ${currentDef.glow}`,
+                    userSelect: 'none',
+                    textAlign: 'center',
+                    lineHeight: 1
+                  }}
+                >
+                  {currentQ.word}
+                </span>
+              </div>
+            );
+          })()}
 
           {/* Floating Score Notifications */}
           {notifications.map((n) => (
@@ -601,9 +630,10 @@ export const MultiplayerGameplay: React.FC<MultiplayerGameplayProps> = ({
                 ['--btn-color' as string]: color.hex,
                 ['--btn-glow' as string]: color.glow,
                 background: `linear-gradient(145deg, rgba(${color.rgb}, 0.28) 0%, rgba(${color.rgb}, 0.12) 65%, rgba(14, 15, 28, 0.92) 100%)`,
-                borderColor: color.hex,
-                boxShadow: `0 0 12px ${color.glow}, inset 0 0 10px rgba(${color.rgb}, 0.18)`,
-                minHeight: btnHeight,
+                border: '1.5px solid rgba(255, 255, 255, 0.35)',
+                boxShadow: `0 0 10px ${color.glow}, inset 0 0 8px rgba(${color.rgb}, 0.18)`,
+                minHeight: '44px',
+                minWidth: '44px',
                 height: btnHeight,
                 fontSize: btnFontSize,
                 borderRadius: '14px',

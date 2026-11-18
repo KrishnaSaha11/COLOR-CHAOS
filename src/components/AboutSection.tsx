@@ -237,7 +237,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
           50 Progressive Levels & Difficulty Balancing
         </h2>
         <p style={{ fontSize: '0.88rem', color: '#CBD5E1', marginBottom: '10px' }}>
-          The campaign spans 50 handcrafted stages. You start with 5 easily distinguishable primary colors on Level 1, gradually progressing to 30 subtle neon hues on Level 50. To balance difficulty at higher levels, players receive bonus round time and softened mistake penalties:
+          The campaign spans 50 handcrafted stages. You start with 5 easily distinguishable main colors on Level 1, gradually progressing to 30 colors on Level 50. To balance difficulty at higher levels, players receive bonus round time and softened mistake penalties:
         </p>
 
         {/* Level Progression Table */}
@@ -309,9 +309,9 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.84rem', color: '#94A3B8' }}>
-          <div>• <strong>Levels 1–16:</strong> 5 to 12 colors across distinct primary hue families.</div>
-          <div>• <strong>Levels 17–34:</strong> 13 to 21 colors introducing neighboring shades (Red vs Coral, Cyan vs Blue).</div>
-          <div>• <strong>Levels 35–50:</strong> 22 to 30 colors with subtle tints (Mint, Jade, Emerald, Amber, Canary).</div>
+          <div>• <strong>Levels 1–16:</strong> 5 to 12 colors using only the 13 MAIN colors (one per look-alike group).</div>
+          <div>• <strong>Levels 17–34:</strong> 13 to 21 colors unlocking neighboring shades (first 2 colors per group, up to 23 colors).</div>
+          <div>• <strong>Levels 35–50:</strong> 22 to 30 colors using the full palette of 30 colors across all 13 groups.</div>
         </div>
 
         {onOpenLevelSelect && (

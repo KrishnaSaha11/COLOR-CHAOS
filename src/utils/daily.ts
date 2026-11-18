@@ -45,11 +45,11 @@ export function getDailyChallengeConfig(dateStr: string = getTodayDateString()):
   const targetScore = 250 + Math.floor(rng() * 150); // 250 to 400
   const speedMultiplier = Number((1.1 + rng() * 0.3).toFixed(2)); // 1.1 to 1.4
 
-  // 16 curated high-contrast neon colors (Strictly 1 yellow, zero duplicate shades)
+  // 16 curated high-contrast colors from the new 13-group palette
   const DISTINCT_DAILY_KEYS = [
     'RED', 'CYAN', 'GREEN', 'YELLOW', 'PURPLE', 'ORANGE',
-    'LIME', 'MAGENTA', 'BLUE', 'CORAL', 'TEAL', 'SKY',
-    'VIOLET', 'PEACH', 'MINT', 'ROSE'
+    'LIME', 'MAGENTA', 'BLUE', 'PINK', 'TEAL', 'SKY_BLUE',
+    'PEACH', 'MINT', 'ROSE', 'BROWN'
   ];
 
   const pool = DISTINCT_DAILY_KEYS.map((k) => MASTER_COLORS[k]).filter(Boolean);
